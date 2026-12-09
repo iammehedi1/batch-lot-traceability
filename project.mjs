@@ -45,36 +45,33 @@ export function apply(state, action, input, now = new Date().toISOString()) {
   return action === 'hold' ? `${lot.id} placed on hold. ${impacted(state, lot.id).length} affected batches.` : `${lot.id} released.`;
 }
 export function view(state) {
-  const lot = get(state.lots, state.active), affected = impacted(state, lot.id);
-  return {
-    facts: [['Lots on hold', state.lots.filter(row => row.hold).length],
-      ['Finished batches held', state.batches.filter(row => blockedBy(state, row).length).length], ['Active material', lot.id]],
-    panels: [
-      { title: 'Material trace', hint: 'Open a material lot to see every finished batch that consumed it.',
-        content: table(['Material lot', 'Remaining', 'Condition', 'Trace'], state.lots.map(row => [
-          `${cell(row.name)}<small>${cell(row.id)}</small>`, available(state, row), badge(row.hold ? 'Quality hold' : 'Available'),
-          button('lot', `Trace ${row.id}`, row.id),
-        ])) + `<div class="trace"><h3>Downstream from ${cell(lot.id)}</h3>` + table(['Batch', 'Output', 'Upstream lots', 'Status'],
-          affected.map(row => [
-            `${cell(row.id)}<small>${cell(row.name)}</small>`, row.output,
-            row.inputs.map(item => `${cell(item.lot)} (${item.qty})`).join(', '),
-            badge(blockedBy(state, row).length ? 'Held' : 'Clear'),
-          ]), 'No finished batches consumed this lot.') + '</div>' },
-      { title: `${lot.id} evidence`, hint: lot.name,
-        content: summary([['Remaining', available(state, lot)], ['Consumed', consumed(state, lot.id)],
-          ['Hold reason', lot.hold || 'Available']]) +
-          form(lot.hold ? 'release' : 'hold', [field('reason', 'Decision reason')], lot.hold ? 'Release hold' : 'Place on hold', lot.id) +
-          `<div class="toolbar">${button('export', 'Download trace CSV', lot.id)}</div>` +
-          `<ol class="history">${lot.history.map(row => `<li>${row.action === 'hold' ? 'Hold' : 'Release'} · ${cell(row.reason)}
-            <small>${cell(row.now.slice(0, 10))}</small></li>`).join('')}</ol>` },
-      { title: 'Record finished batch', wide: true, hint: 'Record consumed material in whole fixture units.',
-        content: form('batch', [
-          field('code', 'Batch code'), field('name', 'Batch name'), select('lot', 'Material lot', state.lots.map(row => [row.id, row.id])),
-          field('qty', 'Material usage', { type:'number', min:1 }), field('output', 'Finished units', {type:'number',min:1}),
-        ], 'Record batch') },
-    ],
-  };
+  const lot=get(state.lots,state.active);
+  const affected=impacted(state,lot.id);
+  return `<header class="trace-heading"><h1>Material genealogy</h1><p>Select an input lot and inspect where it was used.</p></header>
+    <section class="lot-explorer" aria-labelledby="lots-title"><div class="lot-picks"><h2 id="lots-title">Incoming lots</h2><ul>${state.lots.map(row=>`<li class="${row.id===lot.id?'active-lot':''}">
+      <div>${button('lot',`Trace ${row.id}`,row.id,row.id===lot.id?'primary':'')}<strong>${cell(row.name)}</strong><small>${available(state,row)} available${row.hold?' · On hold':''}</small></div></li>`).join('')}</ul></div>
+    <section class="trace-chart" aria-labelledby="tree-title"><div class="root-node ${lot.hold?'held-node':''}"><div><h2 id="tree-title">${cell(lot.id)} · ${cell(lot.name)}</h2>
+      <p>${consumed(state,lot.id)} of ${lot.units} material units consumed</p></div>${badge(lot.hold?'On hold':'Available')}</div>
+    ${affected.length?`<h3>Downstream finished batches</h3><ul class="descendants">${affected.map(batch=>{
+       const holds=blockedBy(state,batch);
+       const usage=batch.inputs.filter(item=>item.lot===lot.id).reduce((sum,item)=>sum+item.qty,0);
+       return `<li><article class="${holds.length?'held-node':''}"><div class="batch-name"><strong>${cell(batch.id)}</strong><span>${cell(batch.name)}</span>${badge(holds.length?'Held':'Clear')}</div>
+       <p>${batch.output} finished units · ${usage} units from ${cell(lot.id)}</p>
+       <div class="sources"><span>Input lots</span>${batch.inputs.map(item=>`<span>${cell(item.lot)} · ${item.qty} units</span>`).join('')}</div>
+       ${holds.length?`<p class="hold-note">${holds.map(row=>`${cell(row.id)}: ${cell(row.hold)}`).join(' · ')}</p>`:''}</article></li>`;
+     }).join('')}</ul>`:'<p class="empty">No finished batches consumed this lot.</p>'}
+    </section></section>
+    <section class="evidence"><div><h2>Quality decisions</h2><p>${lot.hold?`On hold: ${cell(lot.hold)}`:'This material is available to consume.'}</p>
+      ${form(lot.hold?'release':'hold',[field('reason','Decision reason')],lot.hold?'Release hold':'Place on hold',lot.id)}
+      <div class="toolbar">${button('export','Download trace CSV',lot.id)}</div></div>
+      <div><h2>Decision history</h2><ol>${lot.history.map(row=>`<li>${row.action==='hold'?'Hold':'Release'} · ${cell(row.reason)}
+         <small>${cell(row.now.slice(0,10))}</small></li>`).join('')||'<li>No decisions logged for this lot.</li>'}</ol></div></section>
+    <section id="record" class="record"><h2>Record finished batch</h2>${form('batch',[
+      field('code','Batch code'),field('name','Batch name'),select('lot','Material lot',state.lots.map(row=>[row.id,row.id])),
+      field('qty','Material usage',{type:'number',min:1}),field('output','Finished units',{type:'number',min:1}),
+    ],'Record batch')}</section>`;
 }
+
 export function exportRows(state, input) {
   const lot = get(state.lots, input.id, 'material lot');
   return { name: lot.id + '-trace', rows: [
