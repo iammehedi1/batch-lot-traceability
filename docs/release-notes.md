@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## v1.1.1 - 2026-12-17
 
 Audit hardening of input parsers, local decision dates, orphan second-lot usage and saved-state validation.
 

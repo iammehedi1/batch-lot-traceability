@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 - 2026-12-17
 
 - Whole-number inputs accept only decimal digits, rejecting `1e2`, `0x10`, `0b11`, `3.0` and `+3` instead of coercing them with `Number()`.
 - Text limits count code points so non-BMP characters such as emoji are not counted twice.
