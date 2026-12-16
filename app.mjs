@@ -15,7 +15,8 @@ let state = readState();
 function readState() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved && saved.version === 1) return saved.data;
+    if (saved && saved.version === 1 && project.isValidState(saved.data)) return saved.data;
+    if (saved) announce('Saved demo data could not be read. The example data has been loaded.', 'error');
   } catch {
     announce('Saved demo data could not be read. The example data has been loaded.', 'error');
   }

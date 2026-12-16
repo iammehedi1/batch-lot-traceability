@@ -11,8 +11,9 @@ export function requireThat(condition, message) {
 }
 
 export function whole(value, label, min = 1, max = 99999) {
-  const parsed = Number(value);
-  requireThat(String(value ?? '').trim() && Number.isSafeInteger(parsed) && parsed >= min && parsed <= max,
+  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
+  const parsed = /^\d+$/.test(text) ? Number(text) : NaN;
+  requireThat(Number.isSafeInteger(parsed) && parsed >= min && parsed <= max,
     `${label} must be a whole number from ${min} to ${max}.`);
   return parsed;
 }
@@ -28,8 +29,15 @@ export function cents(value, label, min = 1) {
 
 export function requiredText(value, label, max = 140) {
   const text = String(value ?? '').trim();
-  requireThat(text.length > 0 && text.length <= max, `Enter ${label.toLowerCase()} (up to ${max} characters).`);
+  const length = [...text].length;
+  requireThat(length > 0 && length <= max, `Enter ${label.toLowerCase()} (up to ${max} characters).`);
   return text;
+}
+
+export function localDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value ?? '').slice(0, 10);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 export function get(items, id, label = 'record') {

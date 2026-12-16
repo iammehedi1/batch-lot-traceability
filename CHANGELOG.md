@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Whole-number inputs accept only decimal digits, rejecting `1e2`, `0x10`, `0b11`, `3.0` and `+3` instead of coercing them with `Number()`.
+- Text limits count code points so non-BMP characters such as emoji are not counted twice.
+- A second-lot usage without a selected second lot is rejected instead of silently dropped.
+- Decision history shows the local calendar date of each decision instead of slicing the UTC timestamp.
+- Saved `localStorage` state is validated on load and malformed data falls back to the seed records instead of crashing the page.
+- Tests: 15 to 18.
+
 ## 1.1.0 - 2026-12-16
 
 - A finished batch can draw on a second material lot; both lots are checked (held, distinct, enough left) before anything is saved.

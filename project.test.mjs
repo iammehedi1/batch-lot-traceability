@@ -61,6 +61,13 @@ test('a batch can draw on two different lots; both are checked before anything i
   assert.deepEqual(state, before);
 });
 
+test('a second lot usage without a selected second lot is rejected', () => {
+  const state = seed();
+  const before = structuredClone(state);
+  assert.throws(() => apply(state, 'batch', { ...newBatch, qty2: 5 }), /second lot/i);
+  assert.deepEqual(state, before);
+});
+
 test('recall scope counts finished units of every batch that used the lot', () => {
   const state = seed();
   assert.equal(exposure(state, 'LOT-42'), 24 + 16);
@@ -76,6 +83,37 @@ test('view escapes hold reasons and names', () => {
   const state = seed();
   apply(state, 'hold', { id: 'LOT-42', reason: '<script>x</script>' }, at);
   assert.ok(!view(state).includes('<script>x'));
+});
+
+test('decision history shows the local calendar date of a decision', () => {
+  const previous = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  try {
+    const state = seed();
+    apply(state, 'hold', { id: 'LOT-42', reason: 'Late check' }, '2026-10-15T02:00:00.000Z');
+    const html = view(state);
+    assert.ok(html.includes('2026-10-14'));
+    assert.ok(!html.includes('2026-10-15'));
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
+
+test('malformed saved state is rejected so the app can fall back to seed data', async () => {
+  const { isValidState } = await import('./project.mjs');
+  const state = seed();
+  assert.equal(isValidState(state), true);
+  const after = seed();
+  apply(after, 'hold', { id: 'LOT-42', reason: 'Crazing' }, at);
+  apply(after, 'release', { id: 'LOT-42', reason: 'Passed' }, at);
+  apply(after, 'batch', newBatch);
+  assert.equal(isValidState(after), true);
+  assert.equal(isValidState(null), false);
+  assert.equal(isValidState({}), false);
+  assert.equal(isValidState({ ...state, active: 'LOT-99' }), false);
+  assert.equal(isValidState({ ...state, batches: [{ id: 'B-1', name: 'x', output: 1, inputs: [{ lot: 'LOT-99', qty: 1 }] }] }), false);
+  assert.equal(isValidState({ ...state, lots: [{ ...state.lots[0], history: [{ action: 'hold', reason: 'x', now: 42 }] }] }), false);
 });
 
 test('property: random batches and holds never over-consume a lot or consume a held one', () => {

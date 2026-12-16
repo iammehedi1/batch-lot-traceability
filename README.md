@@ -17,7 +17,7 @@ When a supplier lot turns out bad, the first questions are which finished batche
 ```sh
 git clone https://github.com/iammehedi1/batch-lot-traceability.git
 cd batch-lot-traceability
-npm test          # 15 tests, no dependencies to install
+npm test          # 18 tests, no dependencies to install
 npm start         # serves on http://127.0.0.1:11705
 ```
 
@@ -75,7 +75,7 @@ flowchart LR
 
 | Check | Where | Version |
 |---|---|---|
-| `npm run coverage` (node:test, 15 tests incl. shared `ui.mjs` parser and CSV tests) | local and CI | Node 22 (CI), Node 23 (local) |
+| `npm run coverage` (node:test, 18 tests incl. shared `ui.mjs` parser and CSV tests) | local and CI | Node 22 (CI), Node 24 (local) |
 | `npm run sample` + `git diff --exit-code docs/` | CI | Node 22 |
 | Browser: 1440x900 and 390x844, tab order, focus ring, 44px targets, contrast, record-hold-export flow | local and published Pages URL | Playwright Chromium |
 | `impeccable detect` design lint | local and published Pages URL | |

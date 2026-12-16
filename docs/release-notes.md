@@ -1,5 +1,19 @@
 # Release notes
 
+## Unreleased
+
+Audit hardening of input parsers, local decision dates, orphan second-lot usage and saved-state validation.
+
+### Checks run locally (macOS, Node 24.24.0)
+
+- `npm test`: 18 tests pass.
+- `npm run coverage`: 18 tests pass; line coverage project.mjs 97.58%, ui.mjs 97.73%.
+- `npm run sample && git diff --exit-code -- docs/sample-session.txt docs/sample-trace-LOT-42.csv`: generated sample outputs reproduce unchanged (the full `docs/` diff also contains this intentional release-notes edit).
+
+### Not verified
+
+- No CI run, published Pages check, Playwright browser run or `impeccable detect` run for this uncommitted working tree.
+
 ## v1.1.0 - 2026-12-16
 
 - Tested commit: `f62e5fa`. The commit that adds this file changes only this file; CI runs on it as well and the release tag points at it.

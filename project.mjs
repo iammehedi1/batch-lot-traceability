@@ -1,4 +1,4 @@
-import { badge, button, cell, field, form, get, requiredText, requireThat, select, summary, table, whole } from './ui.mjs';
+import { badge, button, cell, field, form, get, localDate, requiredText, requireThat, select, summary, table, whole } from './ui.mjs';
 
 export const slug = 'batch-lot-traceability';
 export function seed() {
@@ -26,8 +26,10 @@ export function apply(state, action, input, now = new Date().toISOString()) {
     requireThat(!state.batches.some(batch => batch.id === id), 'This batch code already exists.');
     const name = requiredText(input.name, 'Batch name', 60);
     const output = whole(input.output, 'Finished units');
+    const secondLot = String(input.lot2 ?? '').trim();
+    requireThat(!String(input.qty2 ?? '').trim() || secondLot, 'Choose a second lot or clear its usage.');
     const inputs = [{ lot: input.lot, qty: input.qty, label: 'Material usage' }];
-    if (String(input.lot2 ?? '').trim()) inputs.push({ lot: input.lot2, qty: input.qty2, label: 'Second lot usage' });
+    if (secondLot) inputs.push({ lot: input.lot2, qty: input.qty2, label: 'Second lot usage' });
     requireThat(inputs.length < 2 || inputs[0].lot !== inputs[1].lot, 'Use two different lots, or put the full quantity on one line.');
     const rows = inputs.map(row => {
       const lot = get(state.lots, row.lot, 'material lot');
@@ -73,13 +75,41 @@ export function view(state) {
       ${form(lot.hold?'release':'hold',[field('reason','Decision reason')],lot.hold?'Release hold':'Place on hold',lot.id)}
       <div class="toolbar">${button('export','Download trace CSV',lot.id)}</div></div>
       <div><h2>Decision history</h2>${lot.history.length?`<ol>${lot.history.map(row=>`<li>${row.action==='hold'?'Hold':'Release'} · ${cell(row.reason)}
-         <small>${cell(row.now.slice(0,10))}</small></li>`).join('')}</ol>`:'<p>No decisions logged for this lot.</p>'}</div></section>
+         <small>${cell(localDate(row.now))}</small></li>`).join('')}</ol>`:'<p>No decisions logged for this lot.</p>'}</div></section>
     <section id="record" class="record"><h2>Record finished batch</h2>${form('batch',[
       field('code','Batch code'),field('name','Batch name'),select('lot','Material lot',state.lots.map(row=>[row.id,row.id])),
       field('qty','Material usage',{type:'number',min:1}),
       `<label><span>Second lot (optional)</span><select name="lot2"><option value="">None</option>${state.lots.map(row=>`<option value="${cell(row.id)}">${cell(row.id)}</option>`).join('')}</select></label>`,
       field('qty2','Second lot usage',{type:'number',min:1,required:false}),field('output','Finished units',{type:'number',min:1}),
     ],'Record batch')}</section>`;
+}
+
+export function isValidState(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return false;
+  if (typeof state.active !== 'string' || !Array.isArray(state.lots) || !Array.isArray(state.batches)) return false;
+  if (!state.lots.some(lot => lot && lot.id === state.active)) return false;
+  const lotIds = new Set();
+  for (const lot of state.lots) {
+    if (!lot || typeof lot !== 'object' || typeof lot.id !== 'string' || lotIds.has(lot.id)) return false;
+    if (typeof lot.name !== 'string' || !Number.isSafeInteger(lot.units) || lot.units < 1) return false;
+    if (typeof lot.hold !== 'string' || !Array.isArray(lot.history)) return false;
+    for (const entry of lot.history) {
+      if (!entry || typeof entry !== 'object') return false;
+      if (entry.action !== 'hold' && entry.action !== 'release') return false;
+      if (typeof entry.reason !== 'string' || typeof entry.now !== 'string') return false;
+    }
+    lotIds.add(lot.id);
+  }
+  for (const batch of state.batches) {
+    if (!batch || typeof batch !== 'object' || typeof batch.id !== 'string' || typeof batch.name !== 'string') return false;
+    if (!Number.isSafeInteger(batch.output) || batch.output < 1) return false;
+    if (!Array.isArray(batch.inputs) || batch.inputs.length === 0) return false;
+    for (const input of batch.inputs) {
+      if (!input || typeof input !== 'object' || typeof input.lot !== 'string' || !lotIds.has(input.lot)) return false;
+      if (!Number.isSafeInteger(input.qty) || input.qty < 1) return false;
+    }
+  }
+  return true;
 }
 
 export function exportRows(state, input) {
